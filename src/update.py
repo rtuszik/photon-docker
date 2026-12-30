@@ -172,6 +172,17 @@ def _download_verified_index() -> str:
     raise UpdateError("Index download failed unexpectedly")
 
 
+def _resolve_extracted_index_dir(temp_dir: str) -> str:
+    """Return the extracted `photon_data` directory, supporting archives nested under `db/`."""
+    direct = os.path.join(temp_dir, "photon_data")
+    if os.path.isdir(direct):
+        return direct
+    nested = os.path.join(temp_dir, "db", "photon_data")
+    if os.path.isdir(nested):
+        return nested
+    return direct
+
+
 def run_update(strategy: str):
     logging.info(f"Starting {strategy.lower()} update pipeline...")
 
@@ -190,7 +201,7 @@ def run_update(strategy: str):
         extract_index(index_file)
 
         logging.info("Activating new index")
-        index.activate(os.path.join(config.TEMP_DIR, "photon_data"))
+        index.activate(_resolve_extracted_index_dir(config.TEMP_DIR))
 
         logging.info("Update pipeline completed successfully.")
     finally:
