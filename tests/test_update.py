@@ -493,3 +493,33 @@ def test_run_update_extraction_failure_prevents_activation(fake_dirs: Path, monk
     with pytest.raises(update.ExtractionError, match="truncated archive"):
         update.run_update("SEQUENTIAL")
     assert activated["n"] == 0
+
+
+def test_run_update_activates_nested_db_photon_data(fake_dirs: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(config, "SKIP_MD5_CHECK", True)
+    _make_pipeline_patches(monkeypatch)
+
+    nested_dir = Path(config.TEMP_DIR) / "db" / "photon_data"
+
+    def fake_extract(_):
+        nested_dir.mkdir(parents=True, exist_ok=True)
+
+    monkeypatch.setattr(update, "extract_index", fake_extract)
+
+    activated_paths: list[str] = []
+    monkeypatch.setattr(update.index, "activate", activated_paths.append)
+
+    update.run_update("SEQUENTIAL")
+    assert activated_paths == [str(nested_dir)]
+
+
+def test_resolve_extracted_index_dir_prefers_top_level_and_falls_back(tmp_path: Path):
+    default_dir = tmp_path / "photon_data"
+    assert update._resolve_extracted_index_dir(str(tmp_path)) == str(default_dir)
+
+    nested_dir = tmp_path / "db" / "photon_data"
+    nested_dir.mkdir(parents=True)
+    assert update._resolve_extracted_index_dir(str(tmp_path)) == str(nested_dir)
+
+    default_dir.mkdir()
+    assert update._resolve_extracted_index_dir(str(tmp_path)) == str(default_dir)
